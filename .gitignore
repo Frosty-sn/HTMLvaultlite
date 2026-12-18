@@ -1,0 +1,21 @@
+# Gradle / Android build output
+.gradle/
+build/
+/app/build/
+local.properties
+*.apk
+*.aab
+
+# Signing keys — never commit
+*.jks
+*.keystore
+keystore.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Local resource files (not part of the project)
+/resource/

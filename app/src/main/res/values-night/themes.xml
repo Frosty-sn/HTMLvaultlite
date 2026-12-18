@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme when the phone is in dark mode; pages see prefers-color-scheme: dark -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#14171D</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

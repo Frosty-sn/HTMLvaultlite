@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Converted from resource/icon.svg. The artwork is scaled to fit the
+     central 66dp safe zone of the 108dp adaptive-icon canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="772"
+        android:pivotY="921.5"
+        android:scaleX="0.056"
+        android:scaleY="0.056"
+        android:translateX="-718"
+        android:translateY="-867.5">
+        <group
+            android:translateX="-183"
+            android:translateY="-333">
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M183 921.5C183 596.48 446.704 333 772 333 1097.3 333 1361 596.48 1361 921.5 1361 1246.52 1097.3 1510 772 1510 446.704 1510 183 1246.52 183 921.5Z" />
+            <path
+                android:fillColor="#000000"
+                android:pathData="M391 764h365v366h-365z" />
+            <path
+                android:fillColor="#4472C4"
+                android:pathData="M391 1130h365v107h-365z" />
+            <path
+                android:fillColor="#000000"
+                android:fillType="evenOdd"
+                android:pathData="M1115 764L1222 826 1115 888Z" />
+        </group>
+    </group>
+</vector>
