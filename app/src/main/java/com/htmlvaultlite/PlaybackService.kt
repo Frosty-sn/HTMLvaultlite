@@ -1,4 +1,4 @@
-package com.htmlvault
+package com.htmlvaultlite
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -28,7 +28,7 @@ class PlaybackService : Service() {
     companion object {
         private const val CHANNEL = "playback"
         private const val NOTE_ID = 7
-        private const val ACTION_CMD = "com.htmlvault.media."   // + prev / play / pause / next
+        private const val ACTION_CMD = "com.htmlvaultlite.media."   // + prev / play / pause / next
 
         /** Set by the open AppActivity: forwards a button press to its page. Main thread only. */
         var onCommand: ((String) -> Unit)? = null
@@ -52,7 +52,7 @@ class PlaybackService : Service() {
         instance = this
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Playback", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
-        session = MediaSession(this, "HTMLVault").apply {
+        session = MediaSession(this, "htmlvaultlite").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = send("play")
                 override fun onPause() = send("pause")

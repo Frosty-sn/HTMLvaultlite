@@ -1,4 +1,4 @@
-package com.htmlvault
+package com.htmlvaultlite
 
 import java.io.FilterInputStream
 import java.io.InputStream

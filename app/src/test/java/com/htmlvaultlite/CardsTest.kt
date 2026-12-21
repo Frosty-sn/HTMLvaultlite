@@ -1,4 +1,4 @@
-package com.htmlvault
+package com.htmlvaultlite
 
 import org.junit.Assert.*
 import org.junit.Test
@@ -11,7 +11,7 @@ class CardsTest {
         assertNull(Cards.parts("a\b"))
     }
     @Test fun skipsHidden() {
-        assertEquals(emptyList<String>(), Cards.parts(".htmlvault/x.json"))
+        assertEquals(emptyList<String>(), Cards.parts(".htmlvaultlite/x.json"))
         assertEquals(emptyList<String>(), Cards.parts("__MACOSX/a"))
         assertEquals(listOf("img", "a b.png"), Cards.parts("img/a b.png"))
     }

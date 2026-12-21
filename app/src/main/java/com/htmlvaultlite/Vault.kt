@@ -1,4 +1,4 @@
-package com.htmlvault
+package com.htmlvaultlite
 
 import android.content.Context
 import android.content.Intent
@@ -12,7 +12,7 @@ import java.io.OutputStream
  *   MyVault/
  *     langbook-kr.html            ← an app (single file)
  *     another-app/index.html      ← an app in its own folder (can load its own images, scripts…)
- *     .htmlvault/
+ *     .htmlvaultlite/
  *       langbook-kr/              ← everything an app saves lives in its own folder
  *         studybook_sejong4a_v1.json
  *         backups/langbook-kr-progress-2026-11-24.json
@@ -41,13 +41,13 @@ class Vault(private val context: Context, rootUri: Uri) {
     /**
      * Find a file by its path inside the vault, e.g. "another-app/img/cat.png".
      * Hidden files and folders (name starts with ".") are never served: that keeps
-     * `.htmlvault/` (every app's saved data) out of reach of fetch() and links.
+     * `.htmlvaultlite/` (every app's saved data) out of reach of fetch() and links.
      * Apps get their own data only through AppHost.
      */
     fun resolve(path: String): DocumentFile? {
         var cur: DocumentFile = root
         for (part in path.split('/').filter { it.isNotEmpty() }) {
-            if (part.startsWith(".")) return null  // "..", ".htmlvault", other hidden files
+            if (part.startsWith(".")) return null  // "..", ".htmlvaultlite", other hidden files
             cur = cur.findFile(part) ?: return null
         }
         return if (cur.isFile) cur else null
@@ -83,8 +83,29 @@ class Vault(private val context: Context, rootUri: Uri) {
         return out ?: throw IllegalStateException("Can't write $clean")
     }
 
+    /**
+     * Replaces the content of an existing file (a page saving itself). A provider can't rename over an existing
+     * file, so instead: write the complete new content to "<name>.tmp" beside it, rewrite the original from that,
+     * then delete the .tmp. If anything fails the .tmp keeps the full new copy and the exception goes to the caller.
+     */
+    fun overwrite(file: DocumentFile, bytes: ByteArray) {
+        val parent = file.parentFile ?: root
+        val tmpName = file.name + ".tmp"
+        parent.findFile(tmpName)?.delete()
+        val tmp = parent.createFile("application/octet-stream", tmpName) ?: throw IllegalStateException("Can't create $tmpName")
+        (context.contentResolver.openOutputStream(tmp.uri, "wt") ?: throw IllegalStateException("Can't write $tmpName"))
+            .use { it.write(bytes) }
+        if (tmp.length() != bytes.size.toLong()) throw IllegalStateException("Short write")
+        // "wt" truncates; a provider that only takes "w" leaves old bytes behind, which the length check below catches
+        val out = try { context.contentResolver.openOutputStream(file.uri, "wt") }
+                  catch (e: Exception) { context.contentResolver.openOutputStream(file.uri, "w") }
+        (out ?: throw IllegalStateException("Can't write ${file.name}")).use { it.write(bytes) }
+        if (file.length() != bytes.size.toLong()) throw IllegalStateException("Short write")
+        tmp.delete()
+    }
+
     companion object {
-        const val DATA_DIR = ".htmlvault"
+        const val DATA_DIR = ".htmlvaultlite"
 
         fun safeName(s: String) = s.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
 
@@ -120,9 +141,7 @@ class Vault(private val context: Context, rootUri: Uri) {
 object Grants {
     /** key, label shown in the Permissions screen */
     val ALL = listOf(
-        "camera" to "Camera (use the phone's camera)",
-        "media" to "Playback notification (shows the current line, keeps playing with the screen off)",
-        "clipboard" to "Read the clipboard (paste copied text into the app)")
+        "media" to "Playback notification (shows the current line, keeps playing with the screen off)")
 
     private fun p(c: Context) = c.getSharedPreferences("grants", Context.MODE_PRIVATE)
     fun has(c: Context, app: String, perm: String) = p(c).getBoolean("$perm/$app", false)

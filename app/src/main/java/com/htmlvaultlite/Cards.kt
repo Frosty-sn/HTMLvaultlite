@@ -1,4 +1,4 @@
-package com.htmlvault
+package com.htmlvaultlite
 
 import android.content.Context
 import android.net.Uri

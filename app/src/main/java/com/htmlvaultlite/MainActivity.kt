@@ -1,4 +1,4 @@
-package com.htmlvault
+package com.htmlvaultlite
 
 import android.app.AlertDialog
 import android.content.Intent
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         val title = Cards.displayName(this, uri)
         AlertDialog.Builder(this)
             .setTitle("Add “$title” to your vault?")
-            .setMessage("Cards are small web apps that can use the internet. Only add cards from people you trust.")
+            .setMessage("Cards are small web apps that run inside HTMLvaultlite. Only add cards from people you trust.")
             .setPositiveButton("Add and open") { _, _ ->
                 toast("Adding…")
                 io.execute {
@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(bg)
         }
         page.addView(TextView(this).apply {
-            text = "HTML Vault"
+            text = "HTMLvaultlite"
             setTextColor(ink); textSize = 26f; typeface = Typeface.DEFAULT_BOLD
         })
         status = TextView(this).apply {

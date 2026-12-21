@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only needed for online features inside apps (e.g. a Papago link opens in the browser anyway). -->
-    <uses-permission android:name="android.permission.INTERNET" />
-
-    <!-- Camera for web pages (getUserMedia); each app is asked about separately. Not required to install. -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-
     <!-- Media notification for apps that play audio (AppHost.nowPlaying); each app is asked about separately. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -16,7 +9,7 @@
     <application
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:label="HTML Vault"
+        android:label="HTMLvaultlite"
         android:theme="@style/AppTheme"
         android:supportsRtl="true">
 

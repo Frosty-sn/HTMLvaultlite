@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.htmlvault"
+    namespace = "com.htmlvaultlite"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.htmlvault"
+        applicationId = "com.htmlvaultlite"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "2.4"
+        versionCode = 8
+        versionName = "2.5"
     }
     // Stable signing key from CI secrets, so updates install over the old app. Without the secrets: normal debug key.
     val ciKey = System.getenv("KEYSTORE_FILE")
@@ -21,7 +21,7 @@ android {
             if (ciKey != null) {
                 storeFile = file(ciKey)
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = "htmlvault"
+                keyAlias = "htmlvaultlite"
                 keyPassword = System.getenv("KEYSTORE_PASSWORD")
             }
         }
@@ -40,6 +40,5 @@ android {
 dependencies {
     implementation("androidx.activity:activity-ktx:1.9.2")
     implementation("androidx.documentfile:documentfile:1.0.1")
-    implementation("androidx.browser:browser:1.8.0")
     testImplementation("junit:junit:4.13.2")
 }

@@ -1,5 +1,5 @@
 # Builds the APK on GitHub: push this project to a GitHub repository, open the
-# "Actions" tab, wait for the build to finish, and download "html-vault-apk".
+# "Actions" tab, wait for the build to finish, and download "htmlvaultlite-apk".
 name: Build APK
 on:
   workflow_dispatch:
@@ -20,13 +20,13 @@ jobs:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/htmlvault.jks"
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/htmlvault.jks" >> "$GITHUB_ENV"
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/htmlvaultlite.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/htmlvaultlite.jks" >> "$GITHUB_ENV"
           fi
       - run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleDebug
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
-          name: html-vault-apk
+          name: htmlvaultlite-apk
           path: app/build/outputs/apk/debug/*.apk

@@ -1,4 +1,4 @@
-package com.htmlvault
+package com.htmlvaultlite
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

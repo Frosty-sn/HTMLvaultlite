@@ -1,17 +1,14 @@
-package com.htmlvault
+package com.htmlvaultlite
 
 import android.annotation.SuppressLint
 import android.Manifest
 import android.app.AlertDialog
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.webkit.JavascriptInterface
-import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -22,7 +19,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.browser.customtabs.CustomTabsIntent
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.MimeTypeMap
@@ -34,9 +30,7 @@ import java.io.OutputStream
 import java.math.BigInteger
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Shows one HTML app from the vault.
@@ -52,6 +46,7 @@ class AppActivity : ComponentActivity() {
     companion object {
         const val EXTRA_PATH = "path"
         const val HOST = "vault.local"
+        private const val MAX_SELF_CHARS = 64 shl 20       // saveSelf: a page of tens of MB (pictures inside) is fine, more is refused
     }
 
     private lateinit var web: WebView
@@ -60,6 +55,8 @@ class AppActivity : ComponentActivity() {
 
     @Volatile private var appId = "app"                    // which app is showing right now
     private var appPath = ""                               // its path in the vault, for reopening from the notification
+    @Volatile private var selfPath = ""                    // the vault file the page on screen was loaded from (saveSelf writes here)
+    private val selfLock = Any()
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val pickFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -75,15 +72,7 @@ class AppActivity : ComponentActivity() {
     private val openOne = registerForActivityResult(ActivityResultContracts.OpenDocument()) { picked(listOfNotNull(it)) }
     private val openMany = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked(it) }
 
-    // --- Camera for web pages (getUserMedia). Each app must be allowed once by the user; see askCamera.
-    private var pendingCam: PermissionRequest? = null
-    private val camPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { finishCam(it) }
-    private fun finishCam(ok: Boolean) {
-        pendingCam?.let { if (ok) it.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else it.deny() }
-        pendingCam = null
-    }
-
-    // --- Media notification (AppHost.nowPlaying). Asked once per app like the camera; see nowPlaying.
+    // --- Media notification (AppHost.nowPlaying). Asked once per app; see nowPlaying.
     private var mediaAsked = false                         // asked this session already (don't nag after "Not now")
     private var notifAsked = false
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -103,6 +92,7 @@ class AppActivity : ComponentActivity() {
         vault = Vault(this, root)
         appId = appIdOf(path)
         appPath = path
+        selfPath = path
         PlaybackService.onCommand = mediaCommand
 
         web = WebView(this)
@@ -110,7 +100,7 @@ class AppActivity : ComponentActivity() {
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true            // apps may still use localStorage for small things
-            setSupportMultipleWindows(false)    // window.open(...) → handled below (opens the browser)
+            setSupportMultipleWindows(false)    // window.open(...) loads in this view, so it goes through shouldOverrideUrlLoading
             allowFileAccess = false
             allowContentAccess = false
             mediaPlaybackRequiresUserGesture = true
@@ -291,93 +281,24 @@ class AppActivity : ComponentActivity() {
             val u = Uri.parse(url)
             if (u.host == HOST) {
                 appId = appIdOf(u.path ?: "")
+                selfPath = (u.path ?: "").trimStart('/')
                 Prefs.setLast(this@AppActivity, (u.path ?: "").trimStart('/'))
             }
         }
 
         override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
             if (req.url.host == HOST) return false              // another file in the vault: open here
-            openExternal(req.url)                               // web links: in-app browser tab
+            toast("Links to the web are turned off")            // nothing leaves the app through a link
             return true
         }
     }
 
     private inner class Chrome : WebChromeClient() {
-        override fun onPermissionRequest(request: PermissionRequest) {
-            // Only the camera, only for the app's own address, one request at a time. Everything else stays denied.
-            if (request.origin.host != HOST || PermissionRequest.RESOURCE_VIDEO_CAPTURE !in request.resources || pendingCam != null) {
-                toast("Page request refused: ${request.origin} ${request.resources.joinToString { it.substringAfterLast('.') }}")
-                return request.deny()
-            }
-            pendingCam = request
-            runOnUiThread { askCamera() }
-        }
-
-        override fun onPermissionRequestCanceled(request: PermissionRequest) {
-            if (pendingCam === request) pendingCam = null
-        }
-
         override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
             fileCallback?.onReceiveValue(null)
             fileCallback = cb
             pickFile.launch("*/*")
             return true
-        }
-    }
-
-    /**
-     * Web pages open in a browser tab on top of the app; Back returns to the app.
-     * Only http, https and mailto links leave the app. Other schemes (tel:, sms:, intent:,
-     * file:, content:, other apps' deep links) are ignored, so a page can't launch them.
-     */
-    private fun openExternal(u: Uri) {
-        val scheme = u.scheme?.lowercase()
-        if (scheme !in setOf("http", "https", "mailto")) {
-            if (scheme !in setOf("about", "blob", "data", "javascript")) toast("This link type isn’t supported")
-            return
-        }
-        runOnUiThread {
-            try {
-                if (scheme == "mailto") startActivity(Intent(Intent.ACTION_SENDTO, u))
-                else CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, u)
-            } catch (e: Exception) {
-                // No Custom Tabs browser: fall back to any app that views the link.
-                try { startActivity(Intent(Intent.ACTION_VIEW, u)) }
-                catch (e2: Exception) { toast("No app can open this link") }
-            }
-        }
-    }
-
-    /** Asks the user once per app ("Allow" is remembered), then asks Android for the CAMERA permission. */
-    private fun askCamera() {
-        val app = appId
-        fun androidPermission() {
-            if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) finishCam(true)
-            else camPermission.launch(Manifest.permission.CAMERA)
-        }
-        if (Grants.has(this, app, "camera")) return androidPermission()
-        AlertDialog.Builder(this)
-            .setTitle("Use the camera?")
-            .setMessage("“$app” wants to use your camera. Only allow apps you trust. You can change this later: long-press the app in the list.")
-            .setPositiveButton("Allow") { _, _ -> Grants.set(this, app, "camera", true); androidPermission() }
-            .setNegativeButton("Not now") { _, _ -> finishCam(false) }
-            .setOnCancelListener { finishCam(false) }
-            .show()
-    }
-
-    private var clipAsked = false                             // asked this session already (don't nag after "Not now")
-
-    /** Asks the user once per app ("Allow" is remembered) before a page may read the clipboard. */
-    private fun askClipboard(app: String) {
-        runOnUiThread {
-            if (isFinishing || isDestroyed || clipAsked) return@runOnUiThread
-            clipAsked = true
-            AlertDialog.Builder(this)
-                .setTitle("Read the clipboard?")
-                .setMessage("“$app” wants to read the text you copied. The clipboard can hold passwords or private links, so only allow apps you trust. You can change this later: long-press the app in the list.")
-                .setPositiveButton("Allow") { _, _ -> Grants.set(this, app, "clipboard", true) }
-                .setNegativeButton("Not now", null)
-                .show()
         }
     }
 
@@ -397,7 +318,7 @@ class AppActivity : ComponentActivity() {
     private inner class Bridge {
         @JavascriptInterface
         fun info(): String = JSONObject(mapOf(
-            "host" to "HTML Vault", "version" to 4, "app" to appId,
+            "host" to "htmlvaultlite", "version" to 5, "app" to appId,
             "folder" to (vault.root.name ?: "")
         )).toString()
 
@@ -443,37 +364,6 @@ class AppActivity : ComponentActivity() {
                     .onFailure { toast("Couldn’t save: ${it.message}") }
             }
         }
-
-        /** The clipboard's text, or "" if it's empty or not text. Runs on the main thread (the bridge thread has no Looper). */
-        @JavascriptInterface
-        fun readClipboard(): String {
-            val app = appId
-            // Not allowed yet: ask once per session and answer "" now. After "Allow" the next tap pastes.
-            if (!Grants.has(this@AppActivity, app, "clipboard")) { askClipboard(app); return "" }
-            var text = ""
-            val done = CountDownLatch(1)
-            runOnUiThread {
-                try {
-                    val clip = getSystemService(ClipboardManager::class.java).primaryClip
-                    if (clip != null && clip.itemCount > 0) text = clip.getItemAt(0).coerceToText(this@AppActivity)?.toString() ?: ""
-                } catch (e: Exception) { /* no access (e.g. not focused): answer "" */ }
-                done.countDown()
-            }
-            done.await(2, TimeUnit.SECONDS)   // shortcut: a stuck main thread gives "" after 2 s instead of hanging the page
-            return text
-        }
-
-        /** Puts [text] on the clipboard. */
-        @JavascriptInterface
-        fun copyText(text: String) {
-            runOnUiThread {
-                runCatching { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("text", text)) }
-            }
-        }
-
-        /** Opens a web page (http/https) in a browser tab over the app. */
-        @JavascriptInterface
-        fun openUrl(url: String) { openExternal(Uri.parse(url)) }
 
         /** Opens the Android file picker. The answer arrives via window.appHostResult(requestId, json). */
         @JavascriptInterface
@@ -550,7 +440,7 @@ class AppActivity : ComponentActivity() {
         }.getOrDefault("")
 
         /** Opens Android's share sheet for a file this app saved in its own backups folder
-         *  (.htmlvault/<app>/backups/<name>). Runs after pending saves, so it can follow saveFile at once.
+         *  (.htmlvaultlite/<app>/backups/<name>). Runs after pending saves, so it can follow saveFile at once.
          *  Only the app's own backups can be shared, and the user still picks where it goes. */
         @JavascriptInterface
         fun shareFile(name: String) {
@@ -579,7 +469,25 @@ class AppActivity : ComponentActivity() {
             }
         }
 
-        /** Saves a file the user can keep, into .htmlvault/<app>/backups/ */
+        /**
+         * A page that keeps all its data inside its own .html (Mini Notes, Portable Link Notes) saves by overwriting
+         * the file it was loaded from. Returns true only after the write finished, false if it failed.
+         * Only that one file can be written, nothing else in the vault. Runs on the bridge thread, one write at a time.
+         */
+        @JavascriptInterface
+        fun saveSelf(html: String): Boolean {
+            val path = selfPath
+            if (!path.endsWith(".html", true) || html.length > MAX_SELF_CHARS) return false
+            return runCatching {
+                synchronized(selfLock) {
+                    val f = vault.resolve(path) ?: throw IllegalStateException("file not found")
+                    vault.overwrite(f, html.toByteArray(Charsets.UTF_8))
+                }
+                true
+            }.getOrElse { toast("Couldn’t save into the file: ${it.message}"); false }
+        }
+
+        /** Saves a file the user can keep, into .htmlvaultlite/<app>/backups/ */
         @JavascriptInterface
         fun saveFile(name: String, text: String) {
             val id = appId
