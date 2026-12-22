@@ -31,6 +31,11 @@ that same folder.
 Long-press an app to send it as a card or to change what it may do.
 To receive a card, tap the `.zip` in WhatsApp, mail or Files and choose HTMLvaultlite.
 
+## Example App
+1. [MiniNotes](https://github.com/Frosty-sn/MiniNotes)
+so instead of having to save everytime it saves automatically here
+2. (to be updated)
+
 
 ## Make your own app
 
